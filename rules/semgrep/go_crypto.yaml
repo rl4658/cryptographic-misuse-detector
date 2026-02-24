@@ -1,0 +1,97 @@
+rules:
+  - id: go-md5-import
+    message: "crypto/md5 used for cryptographic hashing (CWE-327). MD5 is cryptographically broken — use crypto/sha256."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: |
+      import "crypto/md5"
+
+  - id: go-md5-new
+    message: "md5.New() used for cryptographic hashing (CWE-327). Use sha256.New() instead."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: md5.New()
+
+  - id: go-sha1-new
+    message: "sha1.New() used for cryptographic hashing (CWE-327). SHA-1 has known collision attacks — use sha256.New()."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: sha1.New()
+
+  - id: go-math-rand-import
+    message: "math/rand imported — not cryptographically secure (CWE-338). Use crypto/rand for security-sensitive randomness."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: |
+      import "math/rand"
+
+  - id: go-rand-intn
+    message: "rand.Intn() is not cryptographically secure (CWE-338). Use crypto/rand.Read() for key material."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: rand.Intn(...)
+
+  - id: go-hardcoded-byte-key
+    message: "Hardcoded cryptographic key as byte slice literal (CWE-321). Load keys from environment variables."
+    severity: ERROR
+    languages: [go]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern: var $KEY = []byte("...")
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(key|secret|password|token)
+
+  - id: go-static-iv
+    message: "Static all-zero IV as module-level variable (CWE-329). Generate a fresh random IV for every encryption call."
+    severity: ERROR
+    languages: [go]
+    metadata:
+      cwe: "CWE-329"
+      owasp: "A02:2021"
+      vuln_type: iv_reuse
+    patterns:
+      - pattern: var $IV = make([]byte, aes.BlockSize)
+      - metavariable-regex:
+          metavariable: $IV
+          regex: (?i)(iv|nonce|init)
+
+  - id: go-short-key-literal
+    message: "Key literal is fewer than 16 bytes (CWE-326). AES requires at least 16 bytes (128 bits); prefer 32 bytes (256 bits)."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-326"
+      owasp: "A02:2021"
+      vuln_type: insufficient_key_length
+    patterns:
+      - pattern: var $KEY = []byte("$VALUE")
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(key|weak)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^.{1,15}$

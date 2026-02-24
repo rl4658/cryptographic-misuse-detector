@@ -1,0 +1,5 @@
+google-genai>=1.0.0
+python-dotenv>=1.0.0
+rich>=13.0.0
+semgrep>=1.50.0
+pycryptodome>=3.19.0

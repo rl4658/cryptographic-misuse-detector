@@ -1,0 +1,90 @@
+rules:
+  - id: java-md5-messagedigest
+    message: "MD5 used via MessageDigest (CWE-327). MD5 is cryptographically broken — use SHA-256 or a password-hashing function."
+    severity: WARNING
+    languages: [java]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: MessageDigest.getInstance("MD5")
+
+  - id: java-sha1-messagedigest
+    message: "SHA-1 used via MessageDigest (CWE-327). SHA-1 has known collision attacks — use SHA-256."
+    severity: WARNING
+    languages: [java]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: MessageDigest.getInstance("SHA-1")
+
+  - id: java-aes-ecb-cipher
+    message: "AES/ECB mode requested via Cipher.getInstance (CWE-327). ECB leaks plaintext patterns. Use AES/GCM/NoPadding."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: ecb_mode
+    pattern: Cipher.getInstance("AES/ECB/...")
+
+  - id: java-math-random
+    message: "Math.random() is not cryptographically secure (CWE-338). Use java.security.SecureRandom for security-sensitive values."
+    severity: WARNING
+    languages: [java]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: Math.random()
+
+  - id: java-new-random
+    message: "new java.util.Random() is not cryptographically secure (CWE-338). Use SecureRandom instead."
+    severity: WARNING
+    languages: [java]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: new Random()
+
+  - id: java-hardcoded-key-field
+    message: "Hardcoded cryptographic key in static field (CWE-321). Load keys from environment variables or a vault."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern: private static final String $KEY = "...";
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(key|secret|password|token)
+
+  - id: java-des-cipher
+    message: "DES uses a 56-bit effective key length (CWE-326). DES is broken — use AES-128 or higher."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-326"
+      owasp: "A02:2021"
+      vuln_type: insufficient_key_length
+    pattern-either:
+      - pattern: Cipher.getInstance("DES/...")
+      - pattern: Cipher.getInstance("DES")
+
+  - id: java-static-iv-field
+    message: "Static byte array used as IV (CWE-329). Reusing a fixed IV with CBC allows IV-reuse attacks."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-329"
+      owasp: "A02:2021"
+      vuln_type: iv_reuse
+    patterns:
+      - pattern: private static final byte[] $IV = new byte[$N];
+      - metavariable-regex:
+          metavariable: $IV
+          regex: (?i)(iv|nonce|init)

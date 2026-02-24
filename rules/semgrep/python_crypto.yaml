@@ -1,0 +1,110 @@
+rules:
+  - id: python-hardcoded-crypto-key
+    message: "Hardcoded cryptographic key detected (CWE-321). Keys should be loaded from environment variables or a secrets manager, never embedded in source code."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern-either:
+          - pattern: $KEY = "..."
+          - pattern: $KEY = b"..."
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(key|secret|password|token|iv|nonce)
+
+  - id: python-weak-hash-md5
+    message: "MD5 used for cryptographic purpose (CWE-327). MD5 is cryptographically broken — use SHA-256 or bcrypt/argon2 for passwords."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: hashlib.md5(...)
+
+  - id: python-weak-hash-sha1
+    message: "SHA-1 used for cryptographic purpose (CWE-327). SHA-1 has known collision attacks — use SHA-256 or higher."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: hashlib.sha1(...)
+
+  - id: python-aes-ecb-mode
+    message: "AES ECB mode reveals data patterns (CWE-327). ECB encrypts each block independently, exposing repeated plaintext blocks. Use AES-GCM or AES-CBC with a fresh random IV."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: ecb_mode
+    pattern: AES.new($KEY, AES.MODE_ECB)
+
+  - id: python-static-iv
+    message: "Static or hardcoded IV detected (CWE-329). Reusing an IV with the same key enables IV-reuse attacks. Generate a fresh random IV for every encryption operation."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-329"
+      owasp: "A02:2021"
+      vuln_type: iv_reuse
+    patterns:
+      - pattern-either:
+          - pattern: $IV = b"\x00" * $N
+          - pattern: $IV = b"..."
+      - metavariable-regex:
+          metavariable: $IV
+          regex: (?i)(iv|nonce|init)
+
+  - id: python-insecure-random-randint
+    message: "random.randint() is not cryptographically secure (CWE-338). Use secrets.token_bytes() or os.urandom() for key material."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: random.randint(...)
+
+  - id: python-insecure-random-random
+    message: "random.random() is not cryptographically secure (CWE-338). Use secrets module for security-sensitive values."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: random.random()
+
+  - id: python-insecure-random-choice
+    message: "random.choice() is not cryptographically secure (CWE-338). Use secrets.choice() for security-sensitive selection."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-338"
+      owasp: "A02:2021"
+      vuln_type: insecure_random
+    pattern: random.choice(...)
+
+  - id: python-insufficient-key-length
+    message: "Cryptographic key is less than 128 bits (CWE-326). Minimum recommended AES key size is 128 bits (16 bytes); prefer 256 bits (32 bytes)."
+    severity: WARNING
+    languages: [python]
+    metadata:
+      cwe: "CWE-326"
+      owasp: "A02:2021"
+      vuln_type: insufficient_key_length
+    patterns:
+      - pattern-either:
+          - pattern: $KEY = b"$VALUE"
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(key|secret)
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^.{1,15}$
