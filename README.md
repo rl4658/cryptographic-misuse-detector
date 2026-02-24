@@ -34,7 +34,7 @@ Results are compared with precision/recall/F1 metrics. Findings are categorized 
 ```bash
 # Clone / download the repository
 git clone <repo-url>
-cd CMPE209
+cd /cryptographic-misuse-detector
 
 # Install Python dependencies
 pip install -r requirements.txt
