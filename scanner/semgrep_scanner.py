@@ -177,6 +177,15 @@ def scan_path(target_path: str | Path, lang_filter: str = "all") -> List[Finding
         path_str = match.get("path", "")
         start_line = match.get("start", {}).get("line", 0)
         snippet = extra.get("lines", "").strip()
+        # Semgrep 1.x requires login to expose snippets; read the line ourselves
+        if snippet in ("requires login", "") and path_str and start_line > 0:
+            try:
+                with open(path_str, encoding="utf-8", errors="replace") as _fh:
+                    _lines = _fh.readlines()
+                if start_line <= len(_lines):
+                    snippet = _lines[start_line - 1].rstrip()
+            except Exception:
+                pass
 
         vuln_type = _infer_vuln_type(rule_id, metadata)
         severity = _normalize_severity(semgrep_sev, rule_id)

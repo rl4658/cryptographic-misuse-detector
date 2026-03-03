@@ -61,18 +61,38 @@ class ComparisonResult:
     per_type: List[PerTypeMetrics]
     agreement_count: int          # findings present in both tools
     total_ground_truth: int
+    has_ground_truth: bool = False
 
 
-def _load_ground_truth() -> Dict[str, List[dict]]:
-    if not GROUND_TRUTH_PATH.exists():
-        return {}
-    with open(GROUND_TRUTH_PATH, encoding="utf-8") as f:
-        return json.load(f)
+def _load_ground_truth(scan_root: Optional[Path] = None) -> tuple:
+    """Return (ground_truth_dict, found_bool).
+
+    Search order:
+    1. scan_root/ground_truth.json  (cloned repo root)
+    2. Bundled GROUND_TRUTH_PATH    (samples/ground_truth.json)
+    3. ({}, False) if neither found
+    """
+    if scan_root is not None:
+        candidate = Path(scan_root) / "ground_truth.json"
+        if candidate.exists():
+            with open(candidate, encoding="utf-8") as f:
+                return json.load(f), True
+    if GROUND_TRUTH_PATH.exists():
+        with open(GROUND_TRUTH_PATH, encoding="utf-8") as f:
+            return json.load(f), True
+    return {}, False
 
 
 def _normalize_path(p: str) -> str:
     """Normalize path separators for cross-platform comparison."""
     return str(Path(p)).replace("\\", "/").lower()
+
+
+def _paths_match(finding_path: str, gt_path: str) -> bool:
+    """True if finding_path ends with gt_path (handles temp-dir prefixes)."""
+    fn = _normalize_path(finding_path)
+    gt = _normalize_path(gt_path)
+    return fn == gt or fn.endswith("/" + gt)
 
 
 def _matches(finding: Finding, gt: dict) -> bool:
@@ -101,19 +121,22 @@ def _compute_metrics(
         findings_by_file.setdefault(key, []).append(f)
 
     # For each ground-truth file, check what was found / missed
-    matched_findings: set = set()  # indices into findings list, to count FP
+    matched_finding_ids: set = set()  # id() of matched Finding objects
 
     for gt_file_raw, gt_list in ground_truth.items():
-        gt_file = _normalize_path(gt_file_raw)
-        file_findings = findings_by_file.get(gt_file, [])
+        # Suffix-match: find all findings whose path ends with gt_file_raw
+        file_findings = []
+        for fkey, flist in findings_by_file.items():
+            if _paths_match(fkey, gt_file_raw):
+                file_findings.extend(flist)
 
         for gt_entry in gt_list:
             vtype = gt_entry.get("vuln_type", "unknown")
             found = False
-            for idx, finding in enumerate(file_findings):
+            for finding in file_findings:
                 if _matches(finding, gt_entry):
                     found = True
-                    matched_findings.add((gt_file, idx))
+                    matched_finding_ids.add(id(finding))
                     break
             if found:
                 overall.tp += 1
@@ -126,10 +149,7 @@ def _compute_metrics(
 
     # Count FPs: findings not matched to any ground-truth entry
     for f in findings:
-        key = _normalize_path(f.file)
-        file_findings = findings_by_file.get(key, [])
-        idx = file_findings.index(f) if f in file_findings else -1
-        if (key, idx) not in matched_findings:
+        if id(f) not in matched_finding_ids:
             overall.fp += 1
             vtype = f.vuln_type
             if vtype in per_type:
@@ -141,9 +161,10 @@ def _compute_metrics(
 def compare(
     llm_findings: List[Finding],
     semgrep_findings: List[Finding],
+    scan_root: Optional[Path] = None,
 ) -> ComparisonResult:
     """Compare both tools' findings against ground truth."""
-    ground_truth = _load_ground_truth()
+    ground_truth, has_gt = _load_ground_truth(scan_root)
 
     total_gt = sum(len(v) for v in ground_truth.values())
 
@@ -175,4 +196,5 @@ def compare(
         per_type=per_type_results,
         agreement_count=agreement_count,
         total_ground_truth=total_gt,
+        has_ground_truth=has_gt,
     )

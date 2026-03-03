@@ -95,7 +95,7 @@ def main(argv=None):
     from scanner.comparator import compare
     from scanner import reporter
 
-    result = compare(llm_findings, semgrep_findings)
+    result = compare(llm_findings, semgrep_findings, scan_root=target)
 
     if args.fmt == "table":
         if all_findings:

@@ -1,0 +1,32 @@
+{
+  "samples/python/vulnerable.py": [
+    {"line": 10, "vuln_type": "hardcoded_key", "severity": "CRITICAL"},
+    {"line": 14, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 18, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 22, "vuln_type": "ecb_mode", "severity": "HIGH"},
+    {"line": 26, "vuln_type": "iv_reuse", "severity": "HIGH"},
+    {"line": 34, "vuln_type": "insecure_random", "severity": "MEDIUM"},
+    {"line": 37, "vuln_type": "insufficient_key_length", "severity": "MEDIUM"}
+  ],
+  "samples/python/secure.py": [],
+  "samples/java/Vulnerable.java": [
+    {"line": 15, "vuln_type": "hardcoded_key", "severity": "CRITICAL"},
+    {"line": 19, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 28, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 38, "vuln_type": "ecb_mode", "severity": "HIGH"},
+    {"line": 44, "vuln_type": "iv_reuse", "severity": "HIGH"},
+    {"line": 57, "vuln_type": "insecure_random", "severity": "MEDIUM"},
+    {"line": 67, "vuln_type": "insufficient_key_length", "severity": "MEDIUM"}
+  ],
+  "samples/java/Secure.java": [],
+  "samples/go/vulnerable.go": [
+    {"line": 14, "vuln_type": "hardcoded_key", "severity": "CRITICAL"},
+    {"line": 18, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 25, "vuln_type": "weak_algorithm", "severity": "HIGH"},
+    {"line": 38, "vuln_type": "ecb_mode", "severity": "HIGH"},
+    {"line": 44, "vuln_type": "iv_reuse", "severity": "HIGH"},
+    {"line": 58, "vuln_type": "insecure_random", "severity": "MEDIUM"},
+    {"line": 64, "vuln_type": "insufficient_key_length", "severity": "MEDIUM"}
+  ],
+  "samples/go/secure.go": []
+}
