@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import List
 
 from dotenv import load_dotenv
+from scanner.local_llm import get_local_scanner
 
 load_dotenv()
 
@@ -105,18 +106,23 @@ def scan_file(file_path: str | Path) -> List[Finding]:
     Returns a list of Finding objects (may be empty).
     Prints a warning and returns [] if the API key is missing or an error occurs.
     """
-    # Check API key first — avoids heavy import when key isn't set
+    # Check API key first
     api_key = os.environ.get("GOOGLE_API_KEY")
-    if not api_key:
-        print("[LLM] GOOGLE_API_KEY not set — skipping LLM scan.")
-        return []
+    force_local = os.environ.get("FORCE_LOCAL_LLM", "false").lower() == "true"
+
+    if not api_key or force_local:
+        if force_local:
+            print("[LLM] FORCE_LOCAL_LLM is set — using local DeepSeek-Coder.")
+        else:
+            print("[LLM] GOOGLE_API_KEY not set — attempting local fallback.")
+        return _scan_file_local(file_path)
 
     try:
         from google import genai
         from google.genai import types
     except ImportError as e:
-        print(f"[LLM] google-genai not installed ({e}). Run: pip install google-genai")
-        return []
+        print(f"[LLM] google-genai not installed ({e}). Attempting local fallback.")
+        return _scan_file_local(file_path)
 
     client = genai.Client(api_key=api_key)
 
@@ -164,8 +170,12 @@ def scan_file(file_path: str | Path) -> List[Finding]:
                 print(f"[LLM] Failed to parse response for {path.name} chunk {start_line}-{end_line}: {e}")
                 continue
         except Exception as e:
-            print(f"[LLM] API error for {path.name}: {e}")
-            continue
+            print(f"[LLM] Gemini API error for {path.name}: {e}")
+            print("[LLM] Attempting mid-scan fallback to local model...")
+            # If Gemini fails mid-file, we fallback to local for the whole file 
+            # to ensure consistency, but we could also just do the remaining chunks.
+            # For simplicity, we'll return the local results for this file.
+            return _scan_file_local(file_path)
 
         for vuln in data.get("vulnerabilities", []):
             raw_line = vuln.get("line_number", 0)
@@ -178,6 +188,54 @@ def scan_file(file_path: str | Path) -> List[Finding]:
             findings.append(
                 Finding(
                     tool="llm",
+                    file=str(path),
+                    line=absolute_line,
+                    vuln_type=vuln.get("type", "unknown"),
+                    severity=vuln.get("severity", "MEDIUM"),
+                    cwe_id=vuln.get("cwe_id", "CWE-000"),
+                    owasp=vuln.get("owasp_category", "A02:2021"),
+                    description=vuln.get("description", ""),
+                    remediation=vuln.get("remediation", ""),
+                    confidence=vuln.get("confidence", "medium"),
+                    vulnerable_code=vuln.get("vulnerable_code", ""),
+                )
+            )
+
+    return findings
+
+
+def _scan_file_local(file_path: str | Path) -> List[Finding]:
+    """Fallback scanning using a local LLM."""
+    scanner = get_local_scanner()
+    if not scanner:
+        return []
+
+    path = Path(file_path)
+    language = _detect_language(path)
+    if language == "unknown":
+        return []
+
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    findings: List[Finding] = []
+
+    for chunk_start in range(0, len(lines), CHUNK_SIZE):
+        chunk_lines = lines[chunk_start: chunk_start + CHUNK_SIZE]
+        code_chunk = "\n".join(chunk_lines)
+        chunk_start_line = chunk_start + 1
+
+        try:
+            data = scanner.scan(language, code_chunk)
+        except Exception as e:
+            print(f"[Local LLM] Error scanning {path.name}: {e}")
+            continue
+
+        for vuln in data.get("vulnerabilities", []):
+            raw_line = vuln.get("line_number", 0)
+            absolute_line = chunk_start + raw_line if isinstance(raw_line, int) and raw_line <= len(chunk_lines) else raw_line
+
+            findings.append(
+                Finding(
+                    tool="local-llm",
                     file=str(path),
                     line=absolute_line,
                     vuln_type=vuln.get("type", "unknown"),

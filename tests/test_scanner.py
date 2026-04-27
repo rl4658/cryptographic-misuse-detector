@@ -31,9 +31,12 @@ class TestSemgrepScanner:
     def skip_if_no_semgrep(self):
         """Skip semgrep tests if semgrep is not installed."""
         import subprocess
-        result = subprocess.run(["semgrep", "--version"], capture_output=True)
-        if result.returncode != 0:
-            pytest.skip("semgrep not installed")
+        try:
+            result = subprocess.run(["semgrep", "--version"], capture_output=True)
+            if result.returncode != 0:
+                pytest.skip("semgrep not installed")
+        except FileNotFoundError:
+            pytest.skip("semgrep command not found")
 
     def test_finds_all_six_vuln_types_in_vulnerable_py(self):
         from scanner.semgrep_scanner import scan_path
@@ -110,14 +113,14 @@ class TestLlmScannerParsing:
         data = _parse_response(raw)
         assert data["vulnerabilities"] == []
 
-    def test_scan_file_missing_api_key_returns_empty(self, monkeypatch):
-        # Remove the API key from the environment entirely
-        monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-        from scanner import llm_scanner
-        import importlib
-        importlib.reload(llm_scanner)
-        result = llm_scanner.scan_file(PYTHON_VULN)
-        assert result == []
+    def test_scan_file_missing_api_key_returns_empty(self):
+        """If GOOGLE_API_KEY is missing, scan_file should return [] and not call API."""
+        with patch("scanner.llm_scanner.os.environ.get", return_value=None):
+            from scanner import llm_scanner
+            import importlib
+            importlib.reload(llm_scanner)
+            result = llm_scanner.scan_file(PYTHON_VULN)
+            assert result == []
 
     def test_scan_file_returns_findings_list_on_mock_response(self):
         mock_response_text = json.dumps({
@@ -137,22 +140,22 @@ class TestLlmScannerParsing:
             "summary": {"total_vulnerabilities": 1, "critical_count": 1, "analysis_status": "success"},
         })
 
-        mock_model = MagicMock()
-        mock_model.generate_content.return_value.text = mock_response_text
+        # Mock the new google-genai Client structure
+        mock_client = MagicMock()
+        mock_client.models.generate_content.return_value.text = mock_response_text
 
-        mock_genai = MagicMock()
-        mock_genai.GenerativeModel.return_value = mock_model
-
-        with patch.dict("sys.modules", {"google.generativeai": mock_genai}):
+        # Use patch instead of sys.modules for more reliable interception
+        with patch("google.genai.Client", return_value=mock_client):
             with patch("scanner.llm_scanner.os.environ.get", return_value="fake-api-key"):
                 from scanner import llm_scanner
-                # Force re-import to pick up mock
+                # Force re-import to pick up mock if it was already imported
                 import importlib
                 importlib.reload(llm_scanner)
-                with patch("scanner.llm_scanner.os.environ.get", return_value="fake-api-key"):
-                    findings = llm_scanner.scan_file(PYTHON_VULN)
-                    # Just verify it doesn't crash and returns a list
-                    assert isinstance(findings, list)
+                findings = llm_scanner.scan_file(PYTHON_VULN)
+                # Just verify it doesn't crash and returns a list
+                assert isinstance(findings, list)
+                assert len(findings) == 1
+                assert findings[0].vuln_type == "hardcoded_key"
 
 
 # ── Comparator tests ──────────────────────────────────────────────────────────
@@ -181,7 +184,7 @@ class TestComparator:
         # Patch ground truth with a single entry
         gt = {gt_file: [{"line": 10, "vuln_type": "hardcoded_key", "severity": "CRITICAL"}]}
 
-        with patch("scanner.comparator._load_ground_truth", return_value=gt):
+        with patch("scanner.comparator._load_ground_truth", return_value=(gt, True)):
             result = compare(llm, semgrep)
 
         assert result.llm_overall.tp == 1
@@ -202,7 +205,7 @@ class TestComparator:
         llm = [self._make_finding("llm", gt_file, 10, "hardcoded_key")]
         semgrep = []
 
-        with patch("scanner.comparator._load_ground_truth", return_value=gt):
+        with patch("scanner.comparator._load_ground_truth", return_value=(gt, True)):
             result = compare(llm, semgrep)
 
         assert result.llm_overall.fn == 1   # missed weak_algorithm
@@ -215,7 +218,7 @@ class TestComparator:
 
         llm = [self._make_finding("llm", gt_file, 13, "hardcoded_key")]  # 3 lines off
 
-        with patch("scanner.comparator._load_ground_truth", return_value=gt):
+        with patch("scanner.comparator._load_ground_truth", return_value=(gt, True)):
             result = compare(llm, [])
 
         assert result.llm_overall.tp == 1
@@ -228,7 +231,7 @@ class TestComparator:
 
         semgrep = [self._make_finding("semgrep", gt_file, 50, "hardcoded_key")]
 
-        with patch("scanner.comparator._load_ground_truth", return_value=gt):
+        with patch("scanner.comparator._load_ground_truth", return_value=(gt, True)):
             result = compare([], semgrep)
 
         assert result.semgrep_overall.fp == 1
@@ -252,7 +255,7 @@ class TestComparator:
         llm = [self._make_finding("llm", gt_file, 10, "hardcoded_key")]
         semgrep = [self._make_finding("semgrep", gt_file, 10, "hardcoded_key")]
 
-        with patch("scanner.comparator._load_ground_truth", return_value=gt):
+        with patch("scanner.comparator._load_ground_truth", return_value=(gt, True)):
             result = compare(llm, semgrep)
 
         assert result.agreement_count >= 1
