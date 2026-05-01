@@ -48,6 +48,7 @@ SEVERITY_MAP = {
 # Map rule IDs → vuln_type (fallback if metadata missing)
 RULE_TYPE_MAP = {
     "hardcoded": "hardcoded_key",
+    "credential": "hardcoded_key",
     "weak-hash": "weak_algorithm",
     "md5": "weak_algorithm",
     "sha1": "weak_algorithm",

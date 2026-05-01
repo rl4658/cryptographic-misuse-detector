@@ -1,4 +1,30 @@
 rules:
+  # ---------------------------------------------------------------
+  #  HARDCODED SECRETS
+  # ---------------------------------------------------------------
+
+  - id: go-hardcoded-secret-assignment
+    message: "Hardcoded secret in variable (CWE-321). Load secrets from environment variables or a vault."
+    severity: ERROR
+    languages: [go]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern-either:
+          - pattern: var $VAR = "..."
+          - pattern: $VAR := "..."
+          - pattern: var $VAR = []byte("...")
+          - pattern: $VAR := []byte("...")
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(key|secret|password|passwd|token|credential|api_key|apikey|auth|private).*
+
+  # ---------------------------------------------------------------
+  #  WEAK HASHING
+  # ---------------------------------------------------------------
+
   - id: go-md5-import
     message: "crypto/md5 used for cryptographic hashing (CWE-327). MD5 is cryptographically broken — use crypto/sha256."
     severity: WARNING
@@ -30,6 +56,20 @@ rules:
       vuln_type: weak_algorithm
     pattern: sha1.New()
 
+  - id: go-md5-sum
+    message: "md5.Sum() used for hashing (CWE-327). MD5 is broken — use sha256.Sum256()."
+    severity: WARNING
+    languages: [go]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: md5.Sum(...)
+
+  # ---------------------------------------------------------------
+  #  INSECURE RANDOM
+  # ---------------------------------------------------------------
+
   - id: go-math-rand-import
     message: "math/rand imported — not cryptographically secure (CWE-338). Use crypto/rand for security-sensitive randomness."
     severity: WARNING
@@ -51,19 +91,9 @@ rules:
       vuln_type: insecure_random
     pattern: rand.Intn(...)
 
-  - id: go-hardcoded-byte-key
-    message: "Hardcoded cryptographic key as byte slice literal (CWE-321). Load keys from environment variables."
-    severity: ERROR
-    languages: [go]
-    metadata:
-      cwe: "CWE-321"
-      owasp: "A02:2021"
-      vuln_type: hardcoded_key
-    patterns:
-      - pattern: var $KEY = []byte("...")
-      - metavariable-regex:
-          metavariable: $KEY
-          regex: (?i)(key|secret|password|token)
+  # ---------------------------------------------------------------
+  #  STATIC IV
+  # ---------------------------------------------------------------
 
   - id: go-static-iv
     message: "Static all-zero IV as module-level variable (CWE-329). Generate a fresh random IV for every encryption call."
@@ -78,6 +108,10 @@ rules:
       - metavariable-regex:
           metavariable: $IV
           regex: (?i)(iv|nonce|init)
+
+  # ---------------------------------------------------------------
+  #  INSUFFICIENT KEY LENGTH
+  # ---------------------------------------------------------------
 
   - id: go-short-key-literal
     message: "Key literal is fewer than 16 bytes (CWE-326). AES requires at least 16 bytes (128 bits); prefer 32 bytes (256 bits)."
@@ -95,3 +129,18 @@ rules:
       - metavariable-regex:
           metavariable: $VALUE
           regex: ^.{1,15}$
+
+  # ---------------------------------------------------------------
+  #  TLS VERIFICATION SKIPPED
+  # ---------------------------------------------------------------
+
+  - id: go-tls-insecure-skip
+    message: "TLS certificate verification disabled (CWE-295). InsecureSkipVerify allows MITM attacks."
+    severity: ERROR
+    languages: [go]
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern: |
+      &tls.Config{..., InsecureSkipVerify: true, ...}

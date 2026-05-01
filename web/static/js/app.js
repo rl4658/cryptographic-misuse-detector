@@ -186,36 +186,10 @@
   /* ── Metrics renderer ── */
   function renderMetrics(d) {
     metricsSec.hidden = false;
-    const llm = d.llm     || {};
-    const sg  = d.semgrep || {};
-    const hasGT = !!d.has_ground_truth;
-
-    function cls(v) { return v >= 0.7 ? 'g' : v >= 0.4 ? 'y' : 'r'; }
-    function pct(v) { return (typeof v === 'number' && isFinite(v)) ? (v * 100).toFixed(1) + '%' : '—'; }
-    function tpfpfn(m) {
-      return `<span class="mv c">${m.tp ?? 0}&#47;${m.fp ?? 0}&#47;${m.fn ?? 0}</span>`;
-    }
+    const llm = d.llm || {total: 0, unique: 0};
+    const sg  = d.semgrep || {total: 0, unique: 0};
 
     function panelHtml(m, label, ico, color) {
-      const precisionRow = hasGT
-        ? `<tr>
-                <td>Precision</td>
-                <td><span class="mv ${cls(m.precision ?? 0)}">${pct(m.precision)}</span></td>
-                <td rowspan="3" style="vertical-align:top;padding-top:.5rem">${tpfpfn(m)}</td>
-              </tr>
-              <tr>
-                <td>Recall</td>
-                <td><span class="mv ${cls(m.recall ?? 0)}">${pct(m.recall)}</span></td>
-              </tr>
-              <tr>
-                <td>F1</td>
-                <td><span class="mv ${cls(m.f1 ?? 0)}">${pct(m.f1)}</span></td>
-              </tr>`
-        : `<tr>
-                <td colspan="2" style="opacity:.45;font-style:italic;font-size:.8rem">
-                  No ground_truth.json &mdash; metrics unavailable
-                </td>
-              </tr>`;
       return `
         <div class="metric-panel">
           <div class="mp-title">
@@ -223,23 +197,27 @@
           </div>
           <table class="m-table">
             <thead>
-              <tr><th>Metric</th><th>Value</th>${hasGT ? '<th>TP&#47;FP&#47;FN</th>' : ''}</tr>
+              <tr><th>Metric</th><th>Count</th></tr>
             </thead>
             <tbody>
-              ${precisionRow}
+              <tr>
+                <td>Total Findings</td>
+                <td><span class="mv c">${m.total}</span></td>
+              </tr>
+              <tr>
+                <td>Unique to Tool</td>
+                <td><span class="mv c">${m.unique}</span></td>
+              </tr>
             </tbody>
           </table>
         </div>`;
     }
 
-    const noGtNote = hasGT ? '' : `
-      <div class="no-gt-note">
-        No <code>ground_truth.json</code> found in this repo &mdash; displaying tool agreement only.
-        Precision&#47;Recall&#47;F1 require a ground truth file at the repo root.
-      </div>`;
-
     metricsBody.innerHTML = `
-      ${noGtNote}
+      <div class="agreement-row" style="margin-bottom:1rem; padding:1.25rem; background:rgba(0,0,0,0.2); border:1px solid rgba(255,255,255,0.1); border-radius:6px;">
+        <div style="font-weight:600; margin-bottom:0.5rem; color:var(--cyan)">Evaluation Conclusion</div>
+        <div style="color:rgba(255,255,255,0.8); line-height:1.4">${esc(d.conclusion || 'Comparison complete.')}</div>
+      </div>
       <div class="agreement-row">
         <span class="agree-num">${d.agreement ?? 0}</span>
         <span>findings agreed upon by both tools&nbsp;&mdash; same file&nbsp;+&nbsp;vuln type, &plusmn;5&nbsp;lines</span>

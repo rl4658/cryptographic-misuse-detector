@@ -1,6 +1,10 @@
 rules:
-  - id: python-hardcoded-crypto-key
-    message: "Hardcoded cryptographic key detected (CWE-321). Keys should be loaded from environment variables or a secrets manager, never embedded in source code."
+  # ---------------------------------------------------------------
+  #  HARDCODED SECRETS — broad variable-name matching
+  # ---------------------------------------------------------------
+
+  - id: python-hardcoded-secret-assignment
+    message: "Hardcoded secret detected in variable assignment (CWE-321). Secrets should be loaded from environment variables, .env files, or a secrets manager."
     severity: ERROR
     languages: [python]
     metadata:
@@ -8,12 +12,56 @@ rules:
       owasp: "A02:2021"
       vuln_type: hardcoded_key
     patterns:
+      - pattern-not: os.environ[...] = ...
       - pattern-either:
-          - pattern: $KEY = "..."
-          - pattern: $KEY = b"..."
+          - pattern: $VAR = "..."
+          - pattern: $VAR = b"..."
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(key|secret|password|passwd|token|credential|api_key|apikey|auth|private).*
+
+  - id: python-hardcoded-secret-dict
+    message: "Hardcoded secret in dictionary literal (CWE-321). Move secrets to environment variables or a vault."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern: |
+          {..., $KEY: "...", ...}
       - metavariable-regex:
           metavariable: $KEY
-          regex: (?i)(key|secret|password|token|iv|nonce)
+          regex: (?i).*(key|secret|password|passwd|token|credential|api_key|apikey|auth).*
+
+  - id: python-hardcoded-secret-kwarg
+    message: "Hardcoded secret passed as keyword argument (CWE-321). Secrets should never appear in source code."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern: $FUNC(..., $KWARG="...", ...)
+      - metavariable-regex:
+          metavariable: $KWARG
+          regex: (?i).*(key|secret|password|passwd|token|credential|api_key|apikey|auth).*
+
+  - id: python-hardcoded-credential-environ
+    message: "Hardcoded credential path or value assigned via os.environ (CWE-321). Credential paths and secrets should not be hardcoded — use .env files or a secrets manager."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    pattern: os.environ[$ENV_VAR] = "..."
+
+  # ---------------------------------------------------------------
+  #  WEAK HASHING ALGORITHMS
+  # ---------------------------------------------------------------
 
   - id: python-weak-hash-md5
     message: "MD5 used for cryptographic purpose (CWE-327). MD5 is cryptographically broken — use SHA-256 or bcrypt/argon2 for passwords."
@@ -23,7 +71,9 @@ rules:
       cwe: "CWE-327"
       owasp: "A02:2021"
       vuln_type: weak_algorithm
-    pattern: hashlib.md5(...)
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.new("md5", ...)
 
   - id: python-weak-hash-sha1
     message: "SHA-1 used for cryptographic purpose (CWE-327). SHA-1 has known collision attacks — use SHA-256 or higher."
@@ -33,7 +83,25 @@ rules:
       cwe: "CWE-327"
       owasp: "A02:2021"
       vuln_type: weak_algorithm
-    pattern: hashlib.sha1(...)
+    pattern-either:
+      - pattern: hashlib.sha1(...)
+      - pattern: hashlib.new("sha1", ...)
+
+  - id: python-weak-cipher-des
+    message: "DES cipher used (CWE-327). DES has a 56-bit key and is completely broken — use AES-256."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-327"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern-either:
+      - pattern: DES.new(...)
+      - pattern: DES3.new(...)
+
+  # ---------------------------------------------------------------
+  #  ECB MODE
+  # ---------------------------------------------------------------
 
   - id: python-aes-ecb-mode
     message: "AES ECB mode reveals data patterns (CWE-327). ECB encrypts each block independently, exposing repeated plaintext blocks. Use AES-GCM or AES-CBC with a fresh random IV."
@@ -43,7 +111,13 @@ rules:
       cwe: "CWE-327"
       owasp: "A02:2021"
       vuln_type: ecb_mode
-    pattern: AES.new($KEY, AES.MODE_ECB)
+    pattern-either:
+      - pattern: AES.new($KEY, AES.MODE_ECB)
+      - pattern: AES.new($KEY, AES.MODE_ECB, ...)
+
+  # ---------------------------------------------------------------
+  #  STATIC / REUSED IV
+  # ---------------------------------------------------------------
 
   - id: python-static-iv
     message: "Static or hardcoded IV detected (CWE-329). Reusing an IV with the same key enables IV-reuse attacks. Generate a fresh random IV for every encryption operation."
@@ -61,35 +135,30 @@ rules:
           metavariable: $IV
           regex: (?i)(iv|nonce|init)
 
-  - id: python-insecure-random-randint
-    message: "random.randint() is not cryptographically secure (CWE-338). Use secrets.token_bytes() or os.urandom() for key material."
-    severity: WARNING
-    languages: [python]
-    metadata:
-      cwe: "CWE-338"
-      owasp: "A02:2021"
-      vuln_type: insecure_random
-    pattern: random.randint(...)
+  # ---------------------------------------------------------------
+  #  INSECURE RANDOMNESS
+  # ---------------------------------------------------------------
 
-  - id: python-insecure-random-random
-    message: "random.random() is not cryptographically secure (CWE-338). Use secrets module for security-sensitive values."
+  - id: python-insecure-random
+    message: "random module is not cryptographically secure (CWE-338). Use secrets or os.urandom() for security-sensitive values."
     severity: WARNING
     languages: [python]
     metadata:
       cwe: "CWE-338"
       owasp: "A02:2021"
       vuln_type: insecure_random
-    pattern: random.random()
+    pattern-either:
+      - pattern: random.randint(...)
+      - pattern: random.random()
+      - pattern: random.choice(...)
+      - pattern: random.randrange(...)
+      - pattern: random.uniform(...)
+      - pattern: random.getrandbits(...)
+      - pattern: random.sample(...)
 
-  - id: python-insecure-random-choice
-    message: "random.choice() is not cryptographically secure (CWE-338). Use secrets.choice() for security-sensitive selection."
-    severity: WARNING
-    languages: [python]
-    metadata:
-      cwe: "CWE-338"
-      owasp: "A02:2021"
-      vuln_type: insecure_random
-    pattern: random.choice(...)
+  # ---------------------------------------------------------------
+  #  INSUFFICIENT KEY LENGTH
+  # ---------------------------------------------------------------
 
   - id: python-insufficient-key-length
     message: "Cryptographic key is less than 128 bits (CWE-326). Minimum recommended AES key size is 128 bits (16 bytes); prefer 256 bits (32 bytes)."
@@ -108,3 +177,43 @@ rules:
       - metavariable-regex:
           metavariable: $VALUE
           regex: ^.{1,15}$
+
+  # ---------------------------------------------------------------
+  #  SSL / TLS VERIFICATION DISABLED
+  # ---------------------------------------------------------------
+
+  - id: python-ssl-verify-disabled
+    message: "SSL/TLS certificate verification disabled (CWE-295). This allows man-in-the-middle attacks. Never set verify=False in production."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-295"
+      owasp: "A02:2021"
+      vuln_type: weak_algorithm
+    pattern-either:
+      - pattern: requests.get(..., verify=False, ...)
+      - pattern: requests.post(..., verify=False, ...)
+      - pattern: requests.put(..., verify=False, ...)
+      - pattern: requests.delete(..., verify=False, ...)
+      - pattern: requests.patch(..., verify=False, ...)
+      - pattern: requests.request(..., verify=False, ...)
+
+  # ---------------------------------------------------------------
+  #  SQL INJECTION (f-strings / format in queries)
+  # ---------------------------------------------------------------
+
+  - id: python-sql-injection-fstring
+    message: "SQL query built with f-string or .format() (CWE-89). Use parameterized queries to prevent SQL injection."
+    severity: ERROR
+    languages: [python]
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021"
+      vuln_type: weak_algorithm
+    pattern-either:
+      - pattern: $CURSOR.execute(f"...", ...)
+      - pattern: $CURSOR.execute(f"...")
+      - pattern: $CURSOR.execute("...".format(...), ...)
+      - pattern: $CURSOR.execute("...".format(...))
+      - pattern: $CLIENT.query(f"...")
+      - pattern: $CLIENT.query(f"...", ...)

@@ -56,31 +56,15 @@ def _finding_to_dict(f: llm_scanner.Finding) -> dict:
 def _metrics_to_dict(result: comparator.ComparisonResult) -> dict:
     def tool_metrics(m: comparator.ToolMetrics) -> dict:
         return {
-            "tp": m.tp,
-            "fp": m.fp,
-            "fn": m.fn,
-            "precision": round(m.precision, 3),
-            "recall": round(m.recall, 3),
-            "f1": round(m.f1, 3),
+            "total": m.total,
+            "unique": m.unique,
         }
 
-    per_type = []
-    for pt in result.per_type:
-        per_type.append(
-            {
-                "vuln_type": pt.vuln_type,
-                "llm": tool_metrics(pt.llm),
-                "semgrep": tool_metrics(pt.semgrep),
-            }
-        )
-
     return {
-        "llm": tool_metrics(result.llm_overall),
-        "semgrep": tool_metrics(result.semgrep_overall),
+        "llm": tool_metrics(result.llm),
+        "semgrep": tool_metrics(result.semgrep),
         "agreement": result.agreement_count,
-        "total_ground_truth": result.total_ground_truth,
-        "per_type": per_type,
-        "has_ground_truth": result.has_ground_truth,
+        "conclusion": result.conclusion,
     }
 
 

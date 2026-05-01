@@ -104,7 +104,6 @@ def main(argv=None):
             console.print("[green]No findings detected.[/green]")
 
         if args.mode == "both":
-            reporter.print_comparison_table(result)
             reporter.print_summary_table(llm_findings, semgrep_findings, result)
         else:
             # Single-tool summary

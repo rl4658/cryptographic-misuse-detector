@@ -76,33 +76,7 @@ def print_findings_table(findings: List[Finding]) -> None:
 
 
 def print_comparison_table(result: ComparisonResult) -> None:
-    """Table 2: Precision / Recall / F1 per vuln type per tool."""
-    table = Table(
-        title="[bold]Precision / Recall / F1 by Vulnerability Type[/bold]",
-        box=box.ROUNDED,
-        show_lines=True,
-    )
-    table.add_column("Vuln Type", width=28)
-    table.add_column("LLM  P", justify="right", width=8)
-    table.add_column("LLM  R", justify="right", width=8)
-    table.add_column("LLM F1", justify="right", width=8)
-    table.add_column("Semgrep  P", justify="right", width=10)
-    table.add_column("Semgrep  R", justify="right", width=10)
-    table.add_column("Semgrep F1", justify="right", width=10)
-
-    for pt in result.per_type:
-        table.add_row(
-            pt.vuln_type,
-            f"{pt.llm.precision:.2f}",
-            f"{pt.llm.recall:.2f}",
-            f"{pt.llm.f1:.2f}",
-            f"{pt.semgrep.precision:.2f}",
-            f"{pt.semgrep.recall:.2f}",
-            f"{pt.semgrep.f1:.2f}",
-        )
-
-    console.print(table)
-
+    pass # No longer needed, rolled into summary table
 
 def print_summary_table(
     llm_findings: List[Finding],
@@ -118,17 +92,12 @@ def print_summary_table(
     table.add_column("LLM", justify="right", width=14)
     table.add_column("Semgrep", justify="right", width=14)
 
-    table.add_row("Total findings", str(len(llm_findings)), str(len(semgrep_findings)))
-    table.add_row("Ground truth entries", str(result.total_ground_truth), str(result.total_ground_truth))
-    table.add_row("True positives", str(result.llm_overall.tp), str(result.semgrep_overall.tp))
-    table.add_row("False positives", str(result.llm_overall.fp), str(result.semgrep_overall.fp))
-    table.add_row("False negatives", str(result.llm_overall.fn), str(result.semgrep_overall.fn))
-    table.add_row("Precision", f"{result.llm_overall.precision:.2%}", f"{result.semgrep_overall.precision:.2%}")
-    table.add_row("Recall",    f"{result.llm_overall.recall:.2%}",    f"{result.semgrep_overall.recall:.2%}")
-    table.add_row("F1 Score",  f"{result.llm_overall.f1:.2%}",        f"{result.semgrep_overall.f1:.2%}")
+    table.add_row("Total findings", str(result.llm.total), str(result.semgrep.total))
+    table.add_row("Unique findings", str(result.llm.unique), str(result.semgrep.unique))
     table.add_row("Agreement (both tools)", str(result.agreement_count), "—")
 
     console.print(table)
+    console.print(f"\n[bold cyan]Conclusion:[/bold cyan] {result.conclusion}")
 
 
 def export_json(
@@ -161,39 +130,15 @@ def export_json(
         },
         "metrics": {
             "llm": {
-                "tp": result.llm_overall.tp,
-                "fp": result.llm_overall.fp,
-                "fn": result.llm_overall.fn,
-                "precision": round(result.llm_overall.precision, 4),
-                "recall": round(result.llm_overall.recall, 4),
-                "f1": round(result.llm_overall.f1, 4),
+                "total": result.llm.total,
+                "unique": result.llm.unique,
             },
             "semgrep": {
-                "tp": result.semgrep_overall.tp,
-                "fp": result.semgrep_overall.fp,
-                "fn": result.semgrep_overall.fn,
-                "precision": round(result.semgrep_overall.precision, 4),
-                "recall": round(result.semgrep_overall.recall, 4),
-                "f1": round(result.semgrep_overall.f1, 4),
+                "total": result.semgrep.total,
+                "unique": result.semgrep.unique,
             },
-            "per_type": [
-                {
-                    "vuln_type": pt.vuln_type,
-                    "llm": {
-                        "precision": round(pt.llm.precision, 4),
-                        "recall": round(pt.llm.recall, 4),
-                        "f1": round(pt.llm.f1, 4),
-                    },
-                    "semgrep": {
-                        "precision": round(pt.semgrep.precision, 4),
-                        "recall": round(pt.semgrep.recall, 4),
-                        "f1": round(pt.semgrep.f1, 4),
-                    },
-                }
-                for pt in result.per_type
-            ],
             "agreement_count": result.agreement_count,
-            "total_ground_truth": result.total_ground_truth,
+            "conclusion": result.conclusion,
         },
     }
 

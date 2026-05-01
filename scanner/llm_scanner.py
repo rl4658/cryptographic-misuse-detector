@@ -13,7 +13,7 @@ from typing import List
 from dotenv import load_dotenv
 from scanner.local_llm import get_local_scanner
 
-load_dotenv()
+load_dotenv(Path(__file__).parent.parent / ".env")
 
 CHUNK_SIZE = 150  # lines per API call
 

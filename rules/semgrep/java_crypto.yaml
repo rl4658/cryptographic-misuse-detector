@@ -1,4 +1,31 @@
 rules:
+  # ---------------------------------------------------------------
+  #  HARDCODED SECRETS
+  # ---------------------------------------------------------------
+
+  - id: java-hardcoded-secret-field
+    message: "Hardcoded secret in field declaration (CWE-321). Load secrets from environment variables or a vault."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-321"
+      owasp: "A02:2021"
+      vuln_type: hardcoded_key
+    patterns:
+      - pattern-either:
+          - pattern: $TYPE $VAR = "...";
+          - pattern: private $TYPE $VAR = "...";
+          - pattern: private static $TYPE $VAR = "...";
+          - pattern: private static final $TYPE $VAR = "...";
+          - pattern: public static final $TYPE $VAR = "...";
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(key|secret|password|passwd|token|credential|api_key|apikey|auth|private).*
+
+  # ---------------------------------------------------------------
+  #  WEAK ALGORITHMS
+  # ---------------------------------------------------------------
+
   - id: java-md5-messagedigest
     message: "MD5 used via MessageDigest (CWE-327). MD5 is cryptographically broken — use SHA-256 or a password-hashing function."
     severity: WARNING
@@ -19,6 +46,10 @@ rules:
       vuln_type: weak_algorithm
     pattern: MessageDigest.getInstance("SHA-1")
 
+  # ---------------------------------------------------------------
+  #  ECB MODE
+  # ---------------------------------------------------------------
+
   - id: java-aes-ecb-cipher
     message: "AES/ECB mode requested via Cipher.getInstance (CWE-327). ECB leaks plaintext patterns. Use AES/GCM/NoPadding."
     severity: ERROR
@@ -28,6 +59,10 @@ rules:
       owasp: "A02:2021"
       vuln_type: ecb_mode
     pattern: Cipher.getInstance("AES/ECB/...")
+
+  # ---------------------------------------------------------------
+  #  INSECURE RANDOM
+  # ---------------------------------------------------------------
 
   - id: java-math-random
     message: "Math.random() is not cryptographically secure (CWE-338). Use java.security.SecureRandom for security-sensitive values."
@@ -49,19 +84,9 @@ rules:
       vuln_type: insecure_random
     pattern: new Random()
 
-  - id: java-hardcoded-key-field
-    message: "Hardcoded cryptographic key in static field (CWE-321). Load keys from environment variables or a vault."
-    severity: ERROR
-    languages: [java]
-    metadata:
-      cwe: "CWE-321"
-      owasp: "A02:2021"
-      vuln_type: hardcoded_key
-    patterns:
-      - pattern: private static final String $KEY = "...";
-      - metavariable-regex:
-          metavariable: $KEY
-          regex: (?i)(key|secret|password|token)
+  # ---------------------------------------------------------------
+  #  DES / INSUFFICIENT KEY LENGTH
+  # ---------------------------------------------------------------
 
   - id: java-des-cipher
     message: "DES uses a 56-bit effective key length (CWE-326). DES is broken — use AES-128 or higher."
@@ -74,6 +99,10 @@ rules:
     pattern-either:
       - pattern: Cipher.getInstance("DES/...")
       - pattern: Cipher.getInstance("DES")
+
+  # ---------------------------------------------------------------
+  #  STATIC IV
+  # ---------------------------------------------------------------
 
   - id: java-static-iv-field
     message: "Static byte array used as IV (CWE-329). Reusing a fixed IV with CBC allows IV-reuse attacks."
@@ -88,3 +117,19 @@ rules:
       - metavariable-regex:
           metavariable: $IV
           regex: (?i)(iv|nonce|init)
+
+  # ---------------------------------------------------------------
+  #  SQL INJECTION
+  # ---------------------------------------------------------------
+
+  - id: java-sql-injection-concat
+    message: "SQL query built with string concatenation (CWE-89). Use PreparedStatement with parameterized queries."
+    severity: ERROR
+    languages: [java]
+    metadata:
+      cwe: "CWE-89"
+      owasp: "A03:2021"
+      vuln_type: weak_algorithm
+    pattern-either:
+      - pattern: $STMT.executeQuery("..." + $VAR + "...")
+      - pattern: $STMT.execute("..." + $VAR + "...")
