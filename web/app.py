@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 os.environ.setdefault("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "python")
 
 from scanner import comparator, llm_scanner, semgrep_scanner
+from scanner.llm_scanner import list_scannable_files, preload_local_model
 from web.github_fetcher import FetchError, cleanup, clone_repo, validate_github_url
 
 app = FastAPI(title="CryptoScan")
@@ -124,31 +125,50 @@ async def scan(req: ScanRequest) -> StreamingResponse:
 
             # --- LLM scan ---
             if req.mode in ("both", "llm"):
-                yield _sse(
-                    "progress",
-                    {
-                        "message": (
-                            f"Running LLM scan (Gemini)..."
-                            if req.mode == "llm"
-                            else f"Running LLM scan ({len(semgrep_findings)} Semgrep findings so far)..."
-                        )
-                    },
-                )
-                try:
-                    llm_findings = await asyncio.wait_for(
-                        asyncio.to_thread(llm_scanner.scan_directory, tmp_path),
-                        timeout=300,
-                    )
-                except asyncio.TimeoutError:
-                    yield _sse("progress", {"message": "LLM scan timed out — continuing with partial results."})
-                except Exception as e:
-                    yield _sse("progress", {"message": f"LLM error: {e}"})
+                # Collect files first so we can show N-of-M progress
+                files_to_scan = await asyncio.to_thread(list_scannable_files, tmp_path)
+                total_files = len(files_to_scan)
 
-                for f in llm_findings:
-                    yield _sse("finding", _finding_to_dict(f))
+                uses_local = not os.environ.get("GOOGLE_API_KEY") or \
+                             os.environ.get("FORCE_LOCAL_LLM", "false").lower() == "true"
+
+                if uses_local and total_files > 0:
+                    yield _sse("progress", {"message": "Local LLM fallback: loading model weights (may take 1-2 min on first run)..."})
+                    try:
+                        await asyncio.wait_for(
+                            asyncio.to_thread(preload_local_model),
+                            timeout=300,
+                        )
+                        yield _sse("progress", {"message": "Local model ready."})
+                    except asyncio.TimeoutError:
+                        yield _sse("progress", {"message": "Model load timed out — regex-only fallback active."})
+                    except Exception as e:
+                        yield _sse("progress", {"message": f"Model load warning: {e}"})
+                else:
+                    yield _sse("progress", {"message": f"Running LLM scan on {total_files} file(s)..."})
+
+                for idx, fp in enumerate(files_to_scan, start=1):
+                    rel = fp.relative_to(tmp_path) if fp.is_absolute() else fp
+                    yield _sse("progress", {"message": f"[{idx}/{total_files}] Scanning {rel}..."})
+                    try:
+                        file_findings = await asyncio.wait_for(
+                            asyncio.to_thread(llm_scanner.scan_file, fp),
+                            timeout=180,
+                        )
+                    except asyncio.TimeoutError:
+                        yield _sse("progress", {"message": f"  ⚠ Timed out scanning {rel} — skipping."})
+                        continue
+                    except Exception as e:
+                        yield _sse("progress", {"message": f"  ⚠ Error scanning {rel}: {e}"})
+                        continue
+
+                    llm_findings.extend(file_findings)
+                    for f in file_findings:
+                        yield _sse("finding", _finding_to_dict(f))
+
                 yield _sse(
                     "progress",
-                    {"message": f"LLM scan complete: {len(llm_findings)} findings."},
+                    {"message": f"LLM scan complete: {len(llm_findings)} findings across {total_files} file(s)."},
                 )
 
             # --- Metrics ---

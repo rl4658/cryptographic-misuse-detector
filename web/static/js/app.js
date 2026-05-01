@@ -109,6 +109,20 @@
   /* ── Finding card ── */
   const SEV_SHORT = { CRITICAL: 'CRIT', HIGH: 'HIGH', MEDIUM: 'MED', LOW: 'LOW' };
 
+  const VULN_LABELS = {
+    hardcoded_key:           'Hardcoded Key',
+    hardcoded_credential:    'Hardcoded Credential',
+    weak_algorithm:          'Weak Algorithm',
+    ecb_mode:                'ECB Mode',
+    iv_reuse:                'IV Reuse',
+    insecure_random:         'Insecure Random',
+    insufficient_key_length: 'Weak Key Length',
+  };
+
+  function vtypeLabel(t) {
+    return VULN_LABELS[t] || (t ? t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : 'Unknown');
+  }
+
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g,  '&amp;')
@@ -133,7 +147,7 @@
     div.innerHTML = `
       <div class="fc-top">
         <span class="sev-badge sev-${esc(sev)}">${label}</span>
-        <span class="vtype-chip">${esc(f.vuln_type || 'unknown')}</span>
+        <span class="vtype-chip">${esc(vtypeLabel(f.vuln_type))}</span>
         ${f.cwe_id ? `<span class="cwe-chip">${esc(f.cwe_id)}</span>` : ''}
       </div>
       <div class="fc-file">${esc(path)}<span class="ln">:${line}</span></div>
