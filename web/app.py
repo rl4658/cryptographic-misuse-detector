@@ -54,18 +54,26 @@ def _finding_to_dict(f: llm_scanner.Finding) -> dict:
     }
 
 
-def _metrics_to_dict(result: comparator.ComparisonResult) -> dict:
+def _metrics_to_dict(result: comparator.ComparisonResult, llm_findings: list) -> dict:
     def tool_metrics(m: comparator.ToolMetrics) -> dict:
         return {
             "total": m.total,
             "unique": m.unique,
         }
 
+    # Determine if any finding was from local fallback
+    engine = "GEMINI"
+    if any(f.tool == "local-llm" for f in llm_findings):
+        engine = "LOCAL FALLBACK"
+    elif not llm_findings:
+        engine = "GEMINI / LOCAL" # Unknown if 0 findings
+
     return {
         "llm": tool_metrics(result.llm),
         "semgrep": tool_metrics(result.semgrep),
         "agreement": result.agreement_count,
         "conclusion": result.conclusion,
+        "llm_engine": engine,
     }
 
 
@@ -174,7 +182,7 @@ async def scan(req: ScanRequest) -> StreamingResponse:
             # --- Metrics ---
             yield _sse("progress", {"message": "Computing agreement metrics..."})
             result = comparator.compare(llm_findings, semgrep_findings, scan_root=tmp_path)
-            yield _sse("metrics", _metrics_to_dict(result))
+            yield _sse("metrics", _metrics_to_dict(result, llm_findings))
 
             yield _sse(
                 "done",

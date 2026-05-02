@@ -11,7 +11,7 @@ The core of the application relies on two entirely different static analysis app
 
 *   **Rule-Based Engine (Semgrep):** Located in `scanner/semgrep_scanner.py`. This runs the Semgrep CLI under the hood using custom rules defined in `rules/semgrep/`. We wrote broad, highly robust YAML regex patterns that catch hardcoded secrets, weak hashes, insecure randomness, and configuration flaws (like disabled TLS and SQL injection) across Python, Java, and Go.
 *   **LLM Engine (DeepSeek / Gemini):** Located in `scanner/llm_scanner.py` and `scanner/local_llm.py`. This reads files in chunks and prompts an LLM to find semantic logic flaws that rigid regex might miss. 
-    *   **Cloud Mode:** Uses the Google Gemini 2.0 Flash API (via `GOOGLE_API_KEY`).
+    *   **Cloud Mode:** Uses the Google Gemini 2.5 Flash API (via `GOOGLE_API_KEY`).
     *   **Local GPU Mode:** If the API key is missing or commented out in the `.env` file, the system automatically falls back to downloading and running `deepseek-coder-1.3b-instruct` entirely locally using HuggingFace Transformers. The code automatically detects and utilizes NVIDIA GPUs (`cuda`) with FP16 precision for massive speedups.
 
 ### 2. Relative Metrics Comparator

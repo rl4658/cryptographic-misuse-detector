@@ -55,22 +55,28 @@ def compare(
     matched_llm_ids = set()
     matched_semgrep_ids = set()
 
+    # Normalize vuln types for comparison
+    def _norm_type(vtype: str) -> str:
+        v = vtype.lower()
+        if v == "hardcoded_credential":
+            return "hardcoded_key"
+        return v
+
     for lf in llm_findings:
         for sf in semgrep_findings:
             if id(sf) in matched_semgrep_ids:
                 continue
             if (
                 _normalize_path(lf.file) == _normalize_path(sf.file)
-                and lf.vuln_type == sf.vuln_type
-                and abs(lf.line - sf.line) <= LINE_TOLERANCE
+                and _norm_type(lf.vuln_type) == _norm_type(sf.vuln_type)
             ):
                 agreement_count += 1
                 matched_llm_ids.add(id(lf))
                 matched_semgrep_ids.add(id(sf))
                 break
 
-    llm_unique = llm_total - agreement_count
-    semgrep_unique = semgrep_total - agreement_count
+    llm_unique = llm_total - len(matched_llm_ids)
+    semgrep_unique = semgrep_total - len(matched_semgrep_ids)
 
     # Generate a conclusion string
     if llm_total == 0 and semgrep_total == 0:

@@ -234,11 +234,11 @@
       </div>
       <div class="agreement-row">
         <span class="agree-num">${d.agreement ?? 0}</span>
-        <span>findings agreed upon by both tools&nbsp;&mdash; same file&nbsp;+&nbsp;vuln type, &plusmn;5&nbsp;lines</span>
+        <span>findings agreed upon by both tools&nbsp;&mdash; same file&nbsp;+&nbsp;vuln type</span>
       </div>
       <div class="metrics-panels">
         ${panelHtml(sg,  'SEMGREP',       '&#x2B21;', 'var(--cyan)')}
-        ${panelHtml(llm, 'LLM&nbsp;(GEMINI)', '&#x25C8;', 'var(--green)')}
+        ${panelHtml(llm, 'LLM&nbsp;(' + (d.llm_engine || 'GEMINI') + ')', '&#x25C8;', 'var(--green)')}
       </div>
     `;
   }
